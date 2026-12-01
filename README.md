@@ -27,6 +27,7 @@ Semua pengaturan di `src/settings/settings.go` — tidak ada `.env`:
 |---|---|
 | `Owner` | Nomor owner (boleh pakai command owner). |
 | `PairingNumber` | Nomor yang ditautkan sebagai akun bot. Kosongkan (`""`) untuk login pakai QR. |
+| `LoginMethod` | `"pairing"` = kode pairing ke PairingNumber, `"qr"` = QR di terminal. Nilai lain / PairingNumber kosong → otomatis QR. |
 | `ReactStatus` | `true` = auto-reaction status, `false` = hanya auto-read. |
 | `Public` | `true` = semua orang bisa pakai command, `false` = owner saja. |
 | `Prefix` | Regex prefix command, default `[?!.#]`. |

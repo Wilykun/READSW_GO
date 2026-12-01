@@ -39,8 +39,9 @@ func init() {
 // tersimpan di wa-version.json bila lebih baru dari bawaan — versi live
 // yang baru naik kadang belum diterima soket WA (405), sementara versi
 // tersimpan sudah terbukti jalan (dipakai bot Node); (2) fetch live dari
-// web.whatsapp.com; (3) versi bawaan whatsmeow (2.3000.1037753511, basi —
-// WA menutup soket dengan 405, restart seribu kali pun tetap sama).
+// web.whatsapp.com; (3) versi bawaan whatsmeow (saat ini 2.3000.1054751086,
+// whatsmeow Nov 2026 — versi April 2026 yang lama, 2.3000.1037753511,
+// sudah basi dan WA menutup soket dengan 405).
 func resolveWaVersion() {
         bundled := store.GetWAVersion()
         if data, err := os.ReadFile("wa-version.json"); err == nil {
@@ -85,10 +86,16 @@ func StartClient() {
         }
 
         if conn.Store.ID == nil {
-                // No ID stored, new login
+                // No ID stored, new login — cara login dipilih dari settings.
+                // "pairing" butuh PairingNumber; sisanya (termasuk "qr" dan
+                // PairingNumber kosong) jatuh ke QR.
                 pairingNumber := settings.PairingNumber
+                usePairing := settings.LoginMethod == "pairing" && pairingNumber != ""
+                if settings.LoginMethod == "pairing" && pairingNumber == "" {
+                        helpers.SocketDown("LoginMethod 'pairing' tapi PairingNumber kosong — pakai QR saja.")
+                }
 
-                if pairingNumber != "" {
+                if usePairing {
                         pairingNumber = regexp.MustCompile(`\D+`).ReplaceAllString(pairingNumber, "")
                         handler.PairingNumber = pairingNumber
 
@@ -131,6 +138,9 @@ func StartClient() {
                                                 helpers.QRPanel()
                                                 shown = true
                                         }
+                                        // Simpan kode mentah supaya bisa dibuatkan
+                                        // gambar QR (qr-code.txt) untuk di-scan.
+                                        _ = os.WriteFile("qr-code.txt", []byte(evt.Code), 0644)
                                         qrterminal.GenerateHalfBlock(evt.Code, qrterminal.L, os.Stdout)
                                 }
                         }

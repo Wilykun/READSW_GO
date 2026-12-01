@@ -5,3 +5,6 @@ logs.txt
 # build & log lokal — jangan ikut ke-push (binary 30MB, dibuat ulang tiap build)
 /hisoka
 run.log
+run-qr.log
+# kode QR mentah (kredensial login sekali pakai) — jangan ikut ke-push
+qr-code.txt

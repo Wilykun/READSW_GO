@@ -21,6 +21,12 @@ var (
 	// Leave as "" to use QR-code login instead.
 	PairingNumber = "6289681008411"
 
+	// LoginMethod: cara login saat belum ada sesi.
+	//   "pairing" → kode pairing 8 karakter ke PairingNumber.
+	//   "qr"      → QR code di terminal, scan pakai HP.
+	// Nilai lain, atau PairingNumber kosong → otomatis pakai QR.
+	LoginMethod = "pairing"
+
 	// ReactStatus: true → automatically react to every WhatsApp status
 	// with a random emoji. false → only auto-read, no reaction.
 	ReactStatus = true
