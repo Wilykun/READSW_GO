@@ -33,3 +33,8 @@ require (
 	gopkg.in/sourcemap.v1 v1.0.5 // indirect
 	rsc.io/qr v0.2.0 // indirect
 )
+
+// READSW_GO fork (2026-12-02): whatsmeow dipatch (SendRequestExtra.
+// BroadcastRecipients — react status targeted, lihat
+// BROADCAST_RECIPIENTS_PATCH.md). Update upstream harus sinkron manual.
+replace go.mau.fi/whatsmeow => ./third_party/whatsmeow

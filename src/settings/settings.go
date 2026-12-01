@@ -7,7 +7,7 @@ package settings
 var (
 	// PairingNumber: phone number used for pairing-code login.
 	// Leave as "" to use QR-code login instead.
-	PairingNumber = "6289681008411"
+	PairingNumber = "6289688206739"
 
 	// LoginMethod: cara login saat belum ada sesi.
 	//   "pairing" → kode pairing 8 karakter ke PairingNumber.

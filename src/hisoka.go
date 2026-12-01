@@ -73,7 +73,7 @@ func StartClient() {
 
         ctx := context.Background()
         dbLog := helpers.PrettyWALogger("db")
-        container, err := sqlstore.New(ctx, "sqlite3", "file:session.db?_foreign_keys=on", dbLog)
+        container, err := sqlstore.New(ctx, "sqlite3", "file:session.db?_foreign_keys=on&_journal_mode=WAL&_busy_timeout=10000&_synchronous=NORMAL", dbLog)
         if err != nil {
                 panic(err)
         }
@@ -152,6 +152,11 @@ func StartClient() {
                 }
                 helpers.Connected()
         }
+
+        // Heartbeat untuk watchdog (anticrash): disentuh saat konek + tiap
+        // 5 menit selama konek. Watchdog restart bot bila file ini basi
+        // >10 menit (zombie) atau proses mati.
+        helpers.StartHeartbeat(conn.IsConnected, "data/heartbeat.txt", 5*time.Minute)
 
         // Listen to Ctrl+C (you can also do something else that prevents the program from exiting)
         c := make(chan os.Signal, 1)

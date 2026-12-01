@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"runtime/debug"
 	"sort"
+	"time"
 
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/proto/waE2E"
@@ -38,8 +39,12 @@ func (t tagSlice) Swap(i int, j int) {
 }
 
 func menu(conn *libs.IClient, m *libs.IMessage) bool {
-	var str string
-	str += fmt.Sprintf("Nah %s, Ini List Command nya\n\n", m.Info.PushName)
+	owner := ""
+	if len(helpers.WilykunOwners()) > 0 {
+		owner = helpers.WilykunOwners()[0]
+	}
+	mode := helpers.WilykunMode()
+	str := menuHeader(m.Info.PushName, owner, mode, conn.WA.IsConnected(), formatDuration(time.Since(botStartTime)))
 	var tags map[string][]item
 	for _, list := range libs.GetList() {
 		if tags == nil {
@@ -80,8 +85,8 @@ func menu(conn *libs.IClient, m *libs.IMessage) bool {
 		str += "\n"
 	}
 
-	// Footer: versi akurat (dibaca live dari runtime, bukan hardcode) +
-	// link wa.me owner biar bisa diketuk langsung.
+	// Footer: versi akurat (dibaca live dari runtime, bukan hardcode).
+	// Link wa.me owner sudah di header (atas) — tidak diulang di sini.
 	goVer, wmVer, waVer := menuVersions()
 	str += " *Version*\n"
 	str += fmt.Sprintf("• Go: %s\n", goVer)
@@ -91,31 +96,67 @@ func menu(conn *libs.IClient, m *libs.IMessage) bool {
 	if waVer != "" {
 		str += fmt.Sprintf("• WA Web: %s\n", waVer)
 	}
-	if len(helpers.WilykunOwners()) > 0 {
-		str += "\n *Owner*\n"
-		str += fmt.Sprintf("• https://wa.me/%s\n", helpers.WilykunOwners()[0])
-	}
 
-	// Thumbnail: kirim menu sebagai caption gambar (foto profil owner /
-	// URL custom dari settings.MenuImageURL). Gagal ambil gambar →
-	// fallback ke balasan teks biasa, menu tetap sampai.
-	replyWithThumbnail(conn, m, str)
+	// Kartu link (thumbnail foto profil owner + URL wa.me owner yang bisa
+	// diketuk). Gagal ambil gambar atau gagal kirim → fallback ke balasan
+	// teks biasa, menu tetap sampai.
+	replyWithLinkCard(conn, m, "🤖 READSW GO — Menu", "Owner: "+owner+" · Mode: "+mode, str)
 	return true
 }
 
-// replyWithThumbnail kirim teks sebagai caption gambar thumbnail
-// (foto profil owner / MenuImageURL). Gagal ambil gambar atau gagal
-// upload → fallback ke balasan teks biasa. Dipakai .menu dan .ping.
-func replyWithThumbnail(conn *libs.IClient, m *libs.IMessage, text string) bool {
-	if img := menuThumbnail(conn); img != nil {
+// menuHeader — blok info bot di atas daftar command: nama bot, owner +
+// link wa.me (bisa diketuk), mode, status koneksi, uptime. Pure (bisa dites).
+func menuHeader(pushName, owner, mode string, connected bool, uptime string) string {
+	status := "🔴 Offline"
+	if connected {
+		status = "🟢 Online"
+	}
+	s := "🤖 *READSW GO — Menu*\n"
+	s += fmt.Sprintf("Halo %s 👋\n\n", pushName)
+	if owner != "" {
+		s += fmt.Sprintf("👤 Owner: %s\n", owner)
+		s += fmt.Sprintf("💬 Chat Owner: https://wa.me/%s\n", owner)
+	}
+	s += fmt.Sprintf("⚙️ Mode: %s · %s\n", mode, status)
+	s += fmt.Sprintf("⏱ Uptime: %s\n\n", uptime)
+	return s
+}
+
+// externalAdReply — kartu preview (thumbnail + URL) untuk pesan teks:
+// thumbnail = foto profil owner, URL = wa.me owner (diketuk → buka chat).
+// Pure (bisa dites) — pengiriman ada di replyWithLinkCard.
+func externalAdReply(title, body, sourceURL string, thumb []byte) *waE2E.ContextInfo_ExternalAdReplyInfo {
+	return &waE2E.ContextInfo_ExternalAdReplyInfo{
+		Title:                 proto.String(title),
+		Body:                  proto.String(body),
+		MediaType:             waE2E.ContextInfo_ExternalAdReplyInfo_IMAGE.Enum(),
+		Thumbnail:             thumb,
+		SourceURL:             proto.String(sourceURL),
+		SourceType:            proto.String("website"),
+		RenderLargerThumbnail: proto.Bool(true),
+	}
+}
+
+// replyWithLinkCard kirim teks + kartu preview (thumbnail foto profil owner
+// + URL wa.me owner yang bisa diketuk). Thumbnail gagal diambil atau kirim
+// gagal → fallback ke balasan teks biasa. Dipakai .menu dan .ping.
+// (Bukan caption gambar: caption WhatsApp maks 1024 karakter, menu bisa
+// lebih panjang — kartu link tidak punya batas itu.)
+func replyWithLinkCard(conn *libs.IClient, m *libs.IMessage, title, body, text string) bool {
+	owner := ""
+	if len(helpers.WilykunOwners()) > 0 {
+		owner = helpers.WilykunOwners()[0]
+	}
+	if img := menuThumbnail(conn); img != nil && owner != "" {
 		exp := m.Expiration
 		ctxInfo := &waE2E.ContextInfo{
 			StanzaID:      &m.Info.ID,
 			Participant:   proto.String(m.Info.Sender.String()),
 			QuotedMessage: m.Message,
 			Expiration:    &exp,
+			ExternalAdReply: externalAdReply(title, body, "https://wa.me/"+owner, img),
 		}
-		if _, err := conn.SendImage(m.Info.Chat, img, text, ctxInfo); err == nil {
+		if _, err := conn.SendText(m.Info.Chat, text, ctxInfo); err == nil {
 			return true
 		}
 	}
@@ -148,10 +189,11 @@ func menuVersions() (goVer, wmVer, waVer string) {
 	return goVer, wmVer, waVer
 }
 
-// menuThumbnail ambil gambar thumbnail .menu:
+// menuThumbnail ambil gambar thumbnail .menu/.ping:
 //  1. MenuImageURL di settings (kalau diisi),
 //  2. foto profil owner (nomor pertama di Owner),
-//  3. nil → menu dikirim sebagai teks biasa.
+//  3. preview foto profil owner (kecil, sering tersedia bila yang penuh gagal),
+//  4. nil → dikirim sebagai teks biasa.
 func menuThumbnail(conn *libs.IClient) []byte {
 	if settings.MenuImageURL != "" {
 		if b, err := conn.GetBytes(settings.MenuImageURL); err == nil && len(b) > 0 {
@@ -160,8 +202,12 @@ func menuThumbnail(conn *libs.IClient) []byte {
 	}
 	if len(helpers.WilykunOwners()) > 0 {
 		ownerJID := types.NewJID(helpers.WilykunOwners()[0], types.DefaultUserServer)
-		info, err := conn.WA.GetProfilePictureInfo(context.Background(), ownerJID, &whatsmeow.GetProfilePictureParams{})
-		if err == nil && info != nil && info.URL != "" {
+		if info, err := conn.WA.GetProfilePictureInfo(context.Background(), ownerJID, &whatsmeow.GetProfilePictureParams{}); err == nil && info != nil && info.URL != "" {
+			if b, err := conn.GetBytes(info.URL); err == nil && len(b) > 0 {
+				return b
+			}
+		}
+		if info, err := conn.WA.GetProfilePictureInfo(context.Background(), ownerJID, &whatsmeow.GetProfilePictureParams{Preview: true}); err == nil && info != nil && info.URL != "" {
 			if b, err := conn.GetBytes(info.URL); err == nil && len(b) > 0 {
 				return b
 			}

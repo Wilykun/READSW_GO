@@ -1,5 +1,7 @@
 *.exe
 *.db
+*.db-wal
+*.db-shm
 logs.txt
 .sesi
 # build & log lokal — jangan ikut ke-push (binary 30MB, dibuat ulang tiap build)
@@ -8,3 +10,5 @@ run.log
 run-qr.log
 # kode QR mentah (kredensial login sekali pakai) — jangan ikut ke-push
 qr-code.txt
+# heartbeat runtime untuk watchdog (ditulis tiap 5 menit, bukan config)
+data/heartbeat.txt

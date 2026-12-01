@@ -2,6 +2,7 @@ package commands
 
 import (
 	"fmt"
+	"hisoka/src/helpers"
 	"hisoka/src/libs"
 	"runtime"
 	"time"
@@ -42,10 +43,28 @@ func formatDuration(d time.Duration) string {
 	return fmt.Sprintf("%d dtk", s)
 }
 
+// pingText — isi pesan .ping/.p (pure, bisa dites): statistik + mode +
+// link wa.me owner di bawah (bisa diketuk).
+func pingText(latency, uptime, clock string, ramMB float64, goroutines int, status, botNum, mode, goVer, waVer, owner string) string {
+	msg := fmt.Sprintf("🏓 *PONG!*\n"+
+		"• Latensi: %s\n"+
+		"• Uptime: %s\n"+
+		"• Jam: %s WIB\n"+
+		"• RAM: %.1f MB · Goroutine: %d\n"+
+		"• Status: %s · %s\n"+
+		"• Mode: %s\n"+
+		"• Go: %s · WA: %s\n",
+		latency, uptime, clock, ramMB, goroutines, status, botNum, mode, goVer, waVer)
+	if owner != "" {
+		msg += fmt.Sprintf("\n👤 Owner: %s\n💬 https://wa.me/%s\n", owner, owner)
+	}
+	return msg
+}
+
 func init() {
 	libs.NewCommands(&libs.ICommand{
 		Name:     "(ping|p)",
-		As:       []string{"ping"},
+		As:       []string{"ping", "p"},
 		Tags:     "main",
 		IsPrefix: true,
 		Execute: func(conn *libs.IClient, m *libs.IMessage) bool {
@@ -85,21 +104,15 @@ func init() {
 
 			// Versi live (Go + WA Web) — sama seperti footer .menu.
 			goVer, _, waVer := menuVersions()
+			owner := ""
+			if len(helpers.WilykunOwners()) > 0 {
+				owner = helpers.WilykunOwners()[0]
+			}
+			msg := pingText(formatLatency(latency), uptime, clock, ramMB, runtime.NumGoroutine(), status, botNum, helpers.WilykunMode(), goVer, waVer, owner)
 
-			msg := fmt.Sprintf("🏓 *PONG!*\n"+
-				"• Latensi: %s\n"+
-				"• Uptime: %s\n"+
-				"• Jam: %s WIB\n"+
-				"• RAM: %.1f MB · Goroutine: %d\n"+
-				"• Status: %s · %s\n"+
-				"• Go: %s · WA: %s\n",
-				formatLatency(latency), uptime, clock,
-				ramMB, runtime.NumGoroutine(),
-				status, botNum, goVer, waVer)
-
-			// Kirim sebagai caption thumbnail (foto profil owner),
-			// fallback ke teks biasa bila gambar gagal diambil.
-			replyWithThumbnail(conn, m, msg)
+			// Kirim + kartu link (thumbnail foto profil owner + URL wa.me
+			// owner), fallback ke teks biasa bila gambar gagal diambil.
+			replyWithLinkCard(conn, m, "🏓 PONG! — READSW GO", "Owner: "+owner, msg)
 			return true
 		},
 	})
