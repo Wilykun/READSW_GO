@@ -1,7 +1,6 @@
 package commands
 
 import (
-	"fmt"
 	"hisoka/src/libs"
 	"os/exec"
 	"runtime"
@@ -26,10 +25,10 @@ func init() {
 
 			out, err := cmd.Output()
 			if err != nil {
-				m.Reply(fmt.Sprintf("%s", err))
+				m.Reply("❌ *Error:*\n" + codeBlock(err.Error()))
 				return true
 			}
-			m.Reply(string(out))
+			m.Reply(codeBlock(string(out)))
 
 			return true
 		},

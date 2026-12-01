@@ -3,6 +3,7 @@ package commands
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"hisoka/src/libs"
@@ -39,6 +40,27 @@ func TestMenuHeader(t *testing.T) {
 	noOwner := menuHeader("Wily", "", "self", true, "1 mnt")
 	if strings.Contains(noOwner, "wa.me/") || strings.Contains(noOwner, "https://") {
 		t.Fatalf("menuHeader tanpa owner tidak boleh berisi link:\n%s", noOwner)
+	}
+}
+
+// TestMenuFooter — footer .menu: versi sebagai daftar berpoint + kode,
+// lalu kutipan tips berisi command `.ping` (kode).
+func TestMenuFooter(t *testing.T) {
+	f := menuFooter("go1.27.4", "v0.0.0-20261130", "2.3000.1056658690")
+	for _, want := range []string{
+		"*Version*",
+		"- *Go:* `go1.27.4`",
+		"- *Whatsmeow:* `v0.0.0-20261130`",
+		"- *WA Web:* `2.3000.1056658690`",
+		"> _Tips: ketik `.ping` untuk cek latensi & RAM server_",
+	} {
+		if !strings.Contains(f, want) {
+			t.Fatalf("menuFooter tidak berisi %q:\n%s", want, f)
+		}
+	}
+	kosong := menuFooter("go1.27.4", "", "")
+	if strings.Contains(kosong, "Whatsmeow") || strings.Contains(kosong, "WA Web") {
+		t.Fatalf("menuFooter versi kosong harus menghilangkan barisnya:\n%s", kosong)
 	}
 }
 
@@ -90,21 +112,40 @@ func TestExternalAdReply(t *testing.T) {
 	}
 }
 
-// TestPingText — pesan .ping/.p harus berisi statistik + mode + nomor owner
-// (polos, tanpa https). Link wa.me TIDAK BOLEH muncul di caption
-// (tersembunyi, hanya di kartu preview).
+// TestPingText — pesan .ping/.p harus berisi SEMUA format WA sesuai konteks
+// (tebal, miring, coret, kode, daftar bernomor, daftar berpoint, kutip) +
+// statistik bot & server yang akurat. Link wa.me TIDAK BOLEH muncul di
+// caption (tersembunyi, hanya di kartu preview).
 func TestPingText(t *testing.T) {
-	msg := pingText("420 ms", "5 jam 12 mnt", "05:47:12 · Rabu, 2 Des 2026", 45.2, 42, "Terhubung ✓", "6289688206739", "self", "go1.27.4", "2.3000.1056658690", "6289688206739")
+	info := pingInfo{
+		latency: "420 ms", uptime: "5 jam 12 mnt 30 dtk",
+		clock:     "05:47:12 · Rabu, 2 Des 2026",
+		procRAMMB: 45.2, goroutines: 42, connected: true,
+		botNum: "6289688206739", mode: "self",
+		goVer: "go1.27.4", waVer: "2.3000.1056658690",
+		owner:         "6289688206739",
+		serverTotalMB: 7934, serverAvailMB: 464, cpu: 4,
+		serverUptime: 5428 * time.Second, serverOK: true,
+	}
+	msg := pingText(info)
 	for _, want := range []string{
-		"PONG",
-		"420 ms",
-		"5 jam 12 mnt",
-		"45.2 MB",
-		"Goroutine: 42",
-		"Terhubung ✓",
-		"Mode: self",
-		"go1.27.4",
-		"6289688206739",
+		"*PONG!*",                // tebal (judul)
+		"_READSW GO_",            // miring (subjudul)
+		"> _Bot online",          // kutip + miring
+		"~gangguan~",             // coret
+		"*📊 Statistik Bot*",      // tebal (seksi)
+		"1. *Latensi:* `420 ms`", // daftar bernomor + tebal + kode
+		"2. *Uptime bot:* `5 jam 12 mnt 30 dtk`",
+		"3. *Mode:* `self`",
+		"4. *Status:* 🟢 _Terhubung ✓_", // miring (status)
+		"5. *Nomor bot:* `6289688206739`",
+		"*🖥️ Server*",               // tebal (seksi)
+		"- *RAM proses:* `45.2 MB`", // daftar berpoint + tebal + kode
+		"- *RAM server:* `7.3 GB / 7.7 GB` — sisa `0.5 GB`",
+		"- *CPU:* `4 core` · *Goroutine:* `42`",
+		"- *Go:* `go1.27.4` · *WA:* `2.3000.1056658690`",
+		"- *Uptime server:* `1 jam 30 mnt 28 dtk`",
+		"👤 *Owner:* 6289688206739",
 	} {
 		if !strings.Contains(msg, want) {
 			t.Fatalf("pingText tidak berisi %q:\n%s", want, msg)
@@ -113,9 +154,32 @@ func TestPingText(t *testing.T) {
 	if strings.Contains(msg, "https://") || strings.Contains(msg, "wa.me/") {
 		t.Fatalf("pingText tidak boleh berisi link https/wa.me (tersembunyi di kartu):\n%s", msg)
 	}
-	noOwner := pingText("1 ms", "1 mnt", "jam", 1, 1, "Terhubung ✓", "6289688206739", "self", "go1.27.4", "2.3000.1", "")
+	off := pingText(pingInfo{latency: "1 ms", uptime: "1 dtk", clock: "jam", connected: false, botNum: "6289688206739", mode: "self", goVer: "go1.27.4", waVer: "2.3000.1"})
+	if !strings.Contains(off, "🔴 _Putus ✗_") {
+		t.Fatalf("pingText (offline) harus berisi '🔴 _Putus ✗_':\n%s", off)
+	}
+	if !strings.Contains(off, "`tidak terbaca`") {
+		t.Fatalf("pingText tanpa serverOK harus berisi 'tidak terbaca':\n%s", off)
+	}
+	noOwner := pingText(pingInfo{latency: "1 ms", uptime: "1 dtk", clock: "jam", connected: true, botNum: "6289688206739", mode: "self", goVer: "go1.27.4", waVer: "2.3000.1", serverOK: true, serverTotalMB: 7934, serverAvailMB: 464, cpu: 4, serverUptime: time.Second})
 	if strings.Contains(noOwner, "wa.me/") || strings.Contains(noOwner, "https://") {
 		t.Fatalf("pingText tanpa owner tidak boleh berisi link:\n%s", noOwner)
+	}
+}
+
+// TestReadServerStats — /proc/meminfo + /proc/uptime harus terbaca di
+// Linux ini: total > sisa >= 0, uptime >= 0. (Di non-Linux ok=false,
+// bukan angka palsu — tes ini skip bila begitu.)
+func TestReadServerStats(t *testing.T) {
+	total, avail, uptime, ok := readServerStats()
+	if !ok {
+		t.Skip("readServerStats: /proc tidak tersedia (bukan Linux)")
+	}
+	if total <= 0 || avail < 0 || avail > total {
+		t.Fatalf("readServerStats: total=%.1f avail=%.1f (harus total > 0, 0 <= avail <= total)", total, avail)
+	}
+	if uptime < 0 {
+		t.Fatalf("readServerStats: uptime %v (harus >= 0)", uptime)
 	}
 }
 

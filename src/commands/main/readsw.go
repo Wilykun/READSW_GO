@@ -58,14 +58,27 @@ func readswBody() string {
 		readswTitle, statusIcon, statusText, modeText, delayInfo, reaction, modeReaksi)
 }
 
-// readswUsage — daftar perintah (persis Node _sendFallback, tanpa tele).
+// readswUsage — daftar perintah (daftar bernomor + kode) + kutipan.
 func readswUsage(pref string) string {
 	return "*Penggunaan:*\n" +
-		pref + "readsw true — Read + Reaksi\n" +
-		pref + "readsw false — Read Only\n" +
-		pref + "readsw off — Nonaktifkan\n" +
-		pref + "readsw delay <1-20> — Delay tetap\n" +
-		pref + "readsw delay <min> <max> — Delay acak"
+		fmt.Sprintf("1. `%sreadsw true` — Read + Reaksi\n", pref) +
+		fmt.Sprintf("2. `%sreadsw false` — Read Only\n", pref) +
+		fmt.Sprintf("3. `%sreadsw off` — Nonaktifkan\n", pref) +
+		fmt.Sprintf("4. `%sreadsw delay <1-20>` — Delay tetap\n", pref) +
+		fmt.Sprintf("5. `%sreadsw delay <min> <max>` — Delay acak\n", pref) +
+		"\n> _Delay dibaca ulang tiap status — ganti langsung berlaku tanpa restart_"
+}
+
+// delayString — delay saat ini sebagai teks singkat ("1-20 dtk (acak)",
+// "3 dtk (tetap)", "-" bila nonaktif). Dipakai baris "Delay lama".
+func delayString(cfg helpers.ReadswConfig) string {
+	if !cfg.Enabled {
+		return "-"
+	}
+	if cfg.RandomDelay {
+		return fmt.Sprintf("%d-%d dtk (acak)", cfg.DelayMinMs/1000, cfg.DelayMaxMs/1000)
+	}
+	return fmt.Sprintf("%d dtk (tetap)", cfg.FixedDelayMs/1000)
 }
 
 // parseDelayArgs — validasi argumen .readsw delay (persis Node):
@@ -76,10 +89,10 @@ func parseDelayArgs(rest []string, pref string) (random bool, minMs, maxMs, fixe
 		min, err1 := strconv.Atoi(rest[0])
 		max, err2 := strconv.Atoi(rest[1])
 		if err1 != nil || err2 != nil {
-			return false, 0, 0, 0, fmt.Sprintf("❌ Delay harus angka. Contoh: %sreadsw delay 1 20", pref)
+			return false, 0, 0, 0, fmt.Sprintf("❌ Delay harus angka. Contoh: `%sreadsw delay 1 20`", pref)
 		}
 		if min < 1 || max > 60 {
-			return false, 0, 0, 0, "❌ Delay min ≥ 1 detik dan max ≤ 60 detik"
+			return false, 0, 0, 0, "❌ Delay min ≥ `1` detik dan max ≤ `60` detik"
 		}
 		if min >= max {
 			return false, 0, 0, 0, "❌ Delay min harus lebih kecil dari delay max"
@@ -88,7 +101,7 @@ func parseDelayArgs(rest []string, pref string) (random bool, minMs, maxMs, fixe
 	}
 	n, err := strconv.Atoi(rest[0])
 	if err != nil || n < 1 || n > 60 {
-		return false, 0, 0, 0, "❌ Delay harus antara 1-60 detik"
+		return false, 0, 0, 0, "❌ Delay harus antara `1-60` detik"
 	}
 	return false, 0, 0, n * 1000, ""
 }
@@ -107,7 +120,7 @@ func readswCmd(conn *libs.IClient, m *libs.IMessage) bool {
 	case "true", "on":
 		cfg := helpers.LoadReadswConfig()
 		if cfg.Enabled && cfg.AutoReaction {
-			m.Reply("ℹ️ *Mode Read + Reaksi sudah aktif sebelumnya!*\n\n" + readswBody())
+			m.Reply("_ℹ️ Mode Read + Reaksi sudah aktif sebelumnya — tidak ada perubahan_\n\n" + readswBody())
 		} else {
 			helpers.UpdateReadswConfig(func(c *helpers.ReadswConfig) { c.Enabled = true; c.AutoReaction = true })
 			m.Reply("✅ *Diaktifkan! Read + Reaksi*\n\n" + readswBody())
@@ -115,7 +128,7 @@ func readswCmd(conn *libs.IClient, m *libs.IMessage) bool {
 	case "false":
 		cfg := helpers.LoadReadswConfig()
 		if cfg.Enabled && !cfg.AutoReaction {
-			m.Reply("ℹ️ *Mode Read Only sudah aktif sebelumnya!*\n\n" + readswBody())
+			m.Reply("_ℹ️ Mode Read Only sudah aktif sebelumnya — tidak ada perubahan_\n\n" + readswBody())
 		} else {
 			helpers.UpdateReadswConfig(func(c *helpers.ReadswConfig) { c.Enabled = true; c.AutoReaction = false })
 			m.Reply("✅ *Diaktifkan! Read Only*\n\n" + readswBody())
@@ -123,7 +136,7 @@ func readswCmd(conn *libs.IClient, m *libs.IMessage) bool {
 	case "off":
 		cfg := helpers.LoadReadswConfig()
 		if !cfg.Enabled {
-			m.Reply("ℹ️ *Nonaktif sudah aktif sebelumnya!*\n\n" + readswBody())
+			m.Reply("_ℹ️ Sudah nonaktif sebelumnya — tidak ada perubahan_\n\n" + readswBody())
 		} else {
 			helpers.UpdateReadswConfig(func(c *helpers.ReadswConfig) { c.Enabled = false })
 			m.Reply("❌ *Dinonaktifkan!*\n\n" + readswBody())
@@ -141,17 +154,27 @@ func readswCmd(conn *libs.IClient, m *libs.IMessage) bool {
 		cfg := helpers.LoadReadswConfig()
 		if random {
 			if cfg.RandomDelay && cfg.DelayMinMs == minMs && cfg.DelayMaxMs == maxMs {
-				m.Reply(fmt.Sprintf("ℹ️ *Delay Acak %d–%d Detik sudah aktif sebelumnya!*\n\n", minMs/1000, maxMs/1000) + readswBody())
+				m.Reply(fmt.Sprintf("_ℹ️ Delay Acak `%d–%d detik` sudah aktif sebelumnya — tidak ada perubahan_\n\n", minMs/1000, maxMs/1000) + readswBody())
 			} else {
+				oldDelay := delayString(cfg)
 				helpers.UpdateReadswConfig(func(c *helpers.ReadswConfig) { c.DelayMinMs = minMs; c.DelayMaxMs = maxMs; c.RandomDelay = true })
-				m.Reply(fmt.Sprintf("✅ *Delay acak: %d–%d detik*\n\n", minMs/1000, maxMs/1000) + readswBody())
+				note := fmt.Sprintf("✅ *Delay acak: `%d–%d detik`*\n", minMs/1000, maxMs/1000)
+				if oldDelay != "-" {
+					note += fmt.Sprintf("_Delay lama: ~%s~_\n", oldDelay)
+				}
+				m.Reply(note + "\n" + readswBody())
 			}
 		} else {
 			if !cfg.RandomDelay && cfg.FixedDelayMs == fixedMs {
-				m.Reply(fmt.Sprintf("ℹ️ *Delay Tetap %d Detik sudah aktif sebelumnya!*\n\n", fixedMs/1000) + readswBody())
+				m.Reply(fmt.Sprintf("_ℹ️ Delay Tetap `%d detik` sudah aktif sebelumnya — tidak ada perubahan_\n\n", fixedMs/1000) + readswBody())
 			} else {
+				oldDelay := delayString(cfg)
 				helpers.UpdateReadswConfig(func(c *helpers.ReadswConfig) { c.FixedDelayMs = fixedMs; c.RandomDelay = false })
-				m.Reply(fmt.Sprintf("✅ *Delay tetap: %d detik*\n\n", fixedMs/1000) + readswBody())
+				note := fmt.Sprintf("✅ *Delay tetap: `%d detik`*\n", fixedMs/1000)
+				if oldDelay != "-" {
+					note += fmt.Sprintf("_Delay lama: ~%s~_\n", oldDelay)
+				}
+				m.Reply(note + "\n" + readswBody())
 			}
 		}
 	default:

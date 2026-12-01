@@ -85,14 +85,7 @@ func menu(conn *libs.IClient, m *libs.IMessage) bool {
 	// Footer: versi akurat (dibaca live dari runtime, bukan hardcode).
 	// Link wa.me owner sudah di header (atas) — tidak diulang di sini.
 	goVer, wmVer, waVer := menuVersions()
-	str += " *Version*\n"
-	str += fmt.Sprintf("• Go: %s\n", goVer)
-	if wmVer != "" {
-		str += fmt.Sprintf("• Whatsmeow: %s\n", wmVer)
-	}
-	if waVer != "" {
-		str += fmt.Sprintf("• WA Web: %s\n", waVer)
-	}
+	str += menuFooter(goVer, wmVer, waVer)
 
 	// Kartu link (thumbnail foto profil owner + URL wa.me owner yang bisa
 	// diketuk). Gagal ambil gambar atau gagal kirim → fallback ke balasan
@@ -117,6 +110,21 @@ func menuHeader(pushName, owner, mode string, connected bool, uptime string) str
 	}
 	s += fmt.Sprintf("⚙️ Mode: %s · %s\n", mode, status)
 	s += fmt.Sprintf("⏱ Uptime: %s\n\n", uptime)
+	return s
+}
+
+// menuFooter — daftar versi (daftar berpoint + kode) + kutipan tips.
+// Pure (bisa dites).
+func menuFooter(goVer, wmVer, waVer string) string {
+	s := " *Version*\n"
+	s += fmt.Sprintf("- *Go:* `%s`\n", goVer)
+	if wmVer != "" {
+		s += fmt.Sprintf("- *Whatsmeow:* `%s`\n", wmVer)
+	}
+	if waVer != "" {
+		s += fmt.Sprintf("- *WA Web:* `%s`\n", waVer)
+	}
+	s += "\n> _Tips: ketik `.ping` untuk cek latensi & RAM server_"
 	return s
 }
 
@@ -171,10 +179,10 @@ func replyWithLinkCard(conn *libs.IClient, m *libs.IMessage, title, body, text s
 	if img := menuThumbnail(conn); img != nil && owner != "" && url != "" {
 		exp := m.Expiration
 		ctxInfo := &waE2E.ContextInfo{
-			StanzaID:      &m.Info.ID,
-			Participant:   proto.String(m.Info.Sender.String()),
-			QuotedMessage: m.Message,
-			Expiration:    &exp,
+			StanzaID:        &m.Info.ID,
+			Participant:     proto.String(m.Info.Sender.String()),
+			QuotedMessage:   m.Message,
+			Expiration:      &exp,
 			ExternalAdReply: externalAdReply(title, body, url, img),
 		}
 		if _, err := conn.SendText(m.Info.Chat, text, ctxInfo); err == nil {
@@ -190,6 +198,7 @@ func replyWithLinkCard(conn *libs.IClient, m *libs.IMessage, title, body, text s
 //   - Whatsmeow: versi modul dari build info (mis. v0.0.0-20261130...)
 //   - WA Web: versi tersimpan di wa-version.json (mis. 2.3000.1056658690),
 //     ditulis resolveWaVersion tiap bot connect.
+//
 // Nilai yang gagal dibaca dikembalikan "" dan tidak ditampilkan.
 func menuVersions() (goVer, wmVer, waVer string) {
 	goVer = runtime.Version()

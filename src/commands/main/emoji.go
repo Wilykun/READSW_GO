@@ -35,11 +35,12 @@ func renderEmojiList(emojis []string) string {
 		parts = append(parts, fmt.Sprintf("📌 *Single (%d):* %s", len(single), strings.Join(single, " ")))
 	}
 	if len(gabung) > 0 {
+		// Daftar bernomor (satu per baris) — nomornya dipakai `.emojidel N`.
 		var numbered []string
 		for i, g := range gabung {
-			numbered = append(numbered, fmt.Sprintf("%d:[%s]", i+1, g))
+			numbered = append(numbered, fmt.Sprintf("%d. [%s]", i+1, g))
 		}
-		parts = append(parts, fmt.Sprintf("🔗 *Gabung (%d):* %s", len(gabung), strings.Join(numbered, " ")))
+		parts = append(parts, fmt.Sprintf("🔗 *Gabung (%d):*\n%s", len(gabung), strings.Join(numbered, "\n")))
 	}
 	if len(parts) == 0 {
 		return "_❌ Belum ada emoji tersimpan_"
@@ -62,15 +63,15 @@ func emojiPanduanBody() string {
 		"📋 *Panduan Emoji Reaksi*\n" +
 		"\n" +
 		"*➕ Tambah Emoji*\n" +
-		"• `.emojiadd 😊` — tambah 1 emoji\n" +
-		"• `.emojiadd 😊,😄,😁` — banyak _(pakai koma)_\n" +
-		"• `.emojiadd 😊😄😁` — _gabung jadi 1 reaksi_\n" +
+		"- `.emojiadd 😊` — tambah 1 emoji\n" +
+		"- `.emojiadd 😊,😄,😁` — banyak _(pakai koma)_\n" +
+		"- `.emojiadd 😊😄😁` — _gabung jadi 1 reaksi_\n" +
 		"\n" +
 		"*➖ Hapus Emoji*\n" +
-		"• `.emojidel 😊` — hapus single\n" +
-		"• `.emojidel 😊,😄` — hapus banyak _(pakai koma)_\n" +
-		"• `.emojidel 1` — hapus gabung nomor 1\n" +
-		"• `.emojidel 1,2` — hapus gabung nomor 1 & 2\n" +
+		"- `.emojidel 😊` — hapus single\n" +
+		"- `.emojidel 😊,😄` — hapus banyak _(pakai koma)_\n" +
+		"- `.emojidel 1` — hapus gabung nomor 1\n" +
+		"- `.emojidel 1,2` — hapus gabung nomor 1 & 2\n" +
 		"\n" +
 		"> Gunakan _.emojilist_ untuk lihat nomor urut emoji gabung"
 }
@@ -130,6 +131,16 @@ func parseEmojiInput(input string) []string {
 		}
 	}
 	return result
+}
+
+// strikeJoin — gabung item dengan ~coret~ tiap item (mis. emoji yang
+// baru dihapus: ~😊~).
+func strikeJoin(items []string) string {
+	struck := make([]string, len(items))
+	for i, e := range items {
+		struck[i] = "~" + e + "~"
+	}
+	return strings.Join(struck, " ")
 }
 
 func joinInts(nums []int, sep string) string {
@@ -261,7 +272,7 @@ func emojiDelCmd(conn *libs.IClient, m *libs.IMessage) bool {
 		deleted, notFound := helpers.DeleteEmojis(toDelete)
 		var lines []string
 		if len(deleted) > 0 {
-			lines = append(lines, fmt.Sprintf("🗑️ *Dihapus (%d):* %s", len(deleted), strings.Join(deleted, " ")))
+			lines = append(lines, fmt.Sprintf("🗑️ *Dihapus (%d):* %s", len(deleted), strikeJoin(deleted)))
 		}
 		if len(notFound) > 0 {
 			lines = append(lines, fmt.Sprintf("⚠️ *Tidak ditemukan (%d):* %s", len(notFound), strings.Join(notFound, " ")))
@@ -279,7 +290,7 @@ func emojiDelCmd(conn *libs.IClient, m *libs.IMessage) bool {
 	deleted, notFound := helpers.DeleteEmojis(toDelete)
 	var lines []string
 	if len(deleted) > 0 {
-		lines = append(lines, fmt.Sprintf("🗑️ *Dihapus (%d):* %s", len(deleted), strings.Join(deleted, " ")))
+		lines = append(lines, fmt.Sprintf("🗑️ *Dihapus (%d):* %s", len(deleted), strikeJoin(deleted)))
 	}
 	if len(notFound) > 0 {
 		lines = append(lines, fmt.Sprintf("⚠️ *Tidak ditemukan (%d):* %s", len(notFound), strings.Join(notFound, " ")))
