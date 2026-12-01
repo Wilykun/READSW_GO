@@ -1,10 +1,21 @@
 package commands
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
 	"hisoka/src/helpers"
 	"hisoka/src/libs"
+	"hisoka/src/settings"
+	"os"
+	"runtime"
+	"runtime/debug"
 	"sort"
+
+	"go.mau.fi/whatsmeow"
+	"go.mau.fi/whatsmeow/proto/waE2E"
+	"go.mau.fi/whatsmeow/types"
+	"google.golang.org/protobuf/proto"
 )
 
 type item struct {
@@ -69,8 +80,87 @@ func menu(conn *libs.IClient, m *libs.IMessage) bool {
 		str += "\n"
 	}
 
+	// Footer: versi akurat (dibaca live dari runtime, bukan hardcode) +
+	// link wa.me owner biar bisa diketuk langsung.
+	goVer, wmVer, waVer := menuVersions()
+	str += " *Version*\n"
+	str += fmt.Sprintf("• Go: %s\n", goVer)
+	if wmVer != "" {
+		str += fmt.Sprintf("• Whatsmeow: %s\n", wmVer)
+	}
+	if waVer != "" {
+		str += fmt.Sprintf("• WA Web: %s\n", waVer)
+	}
+	if len(settings.Owner) > 0 {
+		str += "\n *Owner*\n"
+		str += fmt.Sprintf("• https://wa.me/%s\n", settings.Owner[0])
+	}
+
+	// Thumbnail: kirim menu sebagai caption gambar (foto profil owner /
+	// URL custom dari settings.MenuImageURL). Gagal ambil gambar →
+	// fallback ke balasan teks biasa, menu tetap sampai.
+	if img := menuThumbnail(conn); img != nil {
+		exp := m.Expiration
+		ctxInfo := &waE2E.ContextInfo{
+			StanzaID:      &m.Info.ID,
+			Participant:   proto.String(m.Info.Sender.String()),
+			QuotedMessage: m.Message,
+			Expiration:    &exp,
+		}
+		if _, err := conn.SendImage(m.Info.Chat, img, str, ctxInfo); err == nil {
+			return true
+		}
+	}
+
 	m.Reply(str)
 	return true
+}
+
+// menuVersions baca versi live dari runtime (akurat, bukan hardcode):
+//   - Go: runtime.Version() (mis. go1.27.4)
+//   - Whatsmeow: versi modul dari build info (mis. v0.0.0-20261130...)
+//   - WA Web: versi tersimpan di wa-version.json (mis. 2.3000.1056658690),
+//     ditulis resolveWaVersion tiap bot connect.
+// Nilai yang gagal dibaca dikembalikan "" dan tidak ditampilkan.
+func menuVersions() (goVer, wmVer, waVer string) {
+	goVer = runtime.Version()
+	if info, ok := debug.ReadBuildInfo(); ok {
+		for _, dep := range info.Deps {
+			if dep.Path == "go.mau.fi/whatsmeow" {
+				wmVer = dep.Version
+				break
+			}
+		}
+	}
+	if b, err := os.ReadFile("wa-version.json"); err == nil {
+		var v []int
+		if err := json.Unmarshal(b, &v); err == nil && len(v) == 3 {
+			waVer = fmt.Sprintf("%d.%d.%d", v[0], v[1], v[2])
+		}
+	}
+	return goVer, wmVer, waVer
+}
+
+// menuThumbnail ambil gambar thumbnail .menu:
+//  1. MenuImageURL di settings (kalau diisi),
+//  2. foto profil owner (nomor pertama di Owner),
+//  3. nil → menu dikirim sebagai teks biasa.
+func menuThumbnail(conn *libs.IClient) []byte {
+	if settings.MenuImageURL != "" {
+		if b, err := conn.GetBytes(settings.MenuImageURL); err == nil && len(b) > 0 {
+			return b
+		}
+	}
+	if len(settings.Owner) > 0 {
+		ownerJID := types.NewJID(settings.Owner[0], types.DefaultUserServer)
+		info, err := conn.WA.GetProfilePictureInfo(context.Background(), ownerJID, &whatsmeow.GetProfilePictureParams{})
+		if err == nil && info != nil && info.URL != "" {
+			if b, err := conn.GetBytes(info.URL); err == nil && len(b) > 0 {
+				return b
+			}
+		}
+	}
+	return nil
 }
 
 func init() {

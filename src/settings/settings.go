@@ -11,7 +11,7 @@ package settings
 var (
 	// Public: true → everyone can use commands.
 	//         false → only OWNER numbers can use commands.
-	Public = false
+	Public = true
 
 	// Owner phone numbers authorized for owner-only commands
 	// (eval, exec, mode). No "+" or spaces.
@@ -30,6 +30,24 @@ var (
 	// ReactStatus: true → automatically react to every WhatsApp status
 	// with a random emoji. false → only auto-read, no reaction.
 	ReactStatus = true
+
+	// StatusEmojis: pool emoji reaksi status — cerminan customEmojis
+	// (mode custom) di ReadSwEsm_V1 (src/helper/emoji.json).
+	// Kosong → fallback ❤️.
+	StatusEmojis = []string{"🦈", "🐡", "🐠", "🐟", "🐬", "🐋", "🐳", "🐙"}
+
+	// ReactRandomDelay / ReactDelayMinMs / ReactDelayMaxMs / ReactFixedDelayMs:
+	// cerminan config.json autoReadStory di ReadSwEsm_V1 — SATU delay acak
+	// SEBELUM read+react barengan. Default acak 1–20 detik; kalau random
+	// mati → delay tetap 3000 ms.
+	ReactRandomDelay  = true
+	ReactDelayMinMs   = 1000
+	ReactDelayMaxMs   = 20000
+	ReactFixedDelayMs = 3000
+
+	// MenuImageURL: URL gambar thumbnail .menu. Kosong → pakai foto profil
+	// owner (nomor pertama di Owner); kalau gagal → menu teks biasa.
+	MenuImageURL = ""
 
 	// Prefix: regex of accepted command prefixes
 	// (e.g. "[?!.#]" allows ?, !, ., #).
