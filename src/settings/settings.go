@@ -15,6 +15,17 @@ var (
 	// Nilai lain, atau PairingNumber kosong → otomatis pakai QR.
 	LoginMethod = "pairing"
 
+	// Owner: nomor owner (WA) — dipakai .menu/.ping + kartu link.
+	// Kalau kosong → pakai nomor pertama dari data/wilykun.json.
+	Owner = "6289688206739"
+
+	// ThumbnailURL: link yang dibuka saat kartu thumbnail diketuk
+	// (wa.me owner). URL ini TIDAK ditulis di caption (tersembunyi) —
+	// hanya di kartu preview. Kosong → dibuat dari Owner
+	// ("https://wa.me/" + Owner).
+	// (URL GAMBAR thumbnail beda: MenuImageURL di bawah / foto profil owner.)
+	ThumbnailURL = "https://wa.me/6289688206739"
+
 	// ReadSW + ReactionSW TIDAK diatur di sini lagi — sumber kebenarannya
 	// data/readsw.json (port config.json autoReadStory Node: enabled,
 	// autoReaction, randomDelay, delayMinMs, delayMaxMs, fixedDelayMs).

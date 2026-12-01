@@ -44,7 +44,8 @@ func formatDuration(d time.Duration) string {
 }
 
 // pingText — isi pesan .ping/.p (pure, bisa dites): statistik + mode +
-// link wa.me owner di bawah (bisa diketuk).
+// nomor owner (tanpa https). Link wa.me TIDAK ditulis di sini
+// (tersembunyi) — hanya di kartu preview.
 func pingText(latency, uptime, clock string, ramMB float64, goroutines int, status, botNum, mode, goVer, waVer, owner string) string {
 	msg := fmt.Sprintf("🏓 *PONG!*\n"+
 		"• Latensi: %s\n"+
@@ -56,7 +57,7 @@ func pingText(latency, uptime, clock string, ramMB float64, goroutines int, stat
 		"• Go: %s · WA: %s\n",
 		latency, uptime, clock, ramMB, goroutines, status, botNum, mode, goVer, waVer)
 	if owner != "" {
-		msg += fmt.Sprintf("\n👤 Owner: %s\n💬 https://wa.me/%s\n", owner, owner)
+		msg += fmt.Sprintf("\n👤 Owner: %s\n", owner)
 	}
 	return msg
 }
@@ -104,10 +105,7 @@ func init() {
 
 			// Versi live (Go + WA Web) — sama seperti footer .menu.
 			goVer, _, waVer := menuVersions()
-			owner := ""
-			if len(helpers.WilykunOwners()) > 0 {
-				owner = helpers.WilykunOwners()[0]
-			}
+			owner := displayOwner()
 			msg := pingText(formatLatency(latency), uptime, clock, ramMB, runtime.NumGoroutine(), status, botNum, helpers.WilykunMode(), goVer, waVer, owner)
 
 			// Kirim + kartu link (thumbnail foto profil owner + URL wa.me
