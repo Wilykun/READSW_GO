@@ -91,9 +91,9 @@ func menu(conn *libs.IClient, m *libs.IMessage) bool {
 	if waVer != "" {
 		str += fmt.Sprintf("• WA Web: %s\n", waVer)
 	}
-	if len(settings.Owner) > 0 {
+	if len(helpers.WilykunOwners()) > 0 {
 		str += "\n *Owner*\n"
-		str += fmt.Sprintf("• https://wa.me/%s\n", settings.Owner[0])
+		str += fmt.Sprintf("• https://wa.me/%s\n", helpers.WilykunOwners()[0])
 	}
 
 	// Thumbnail: kirim menu sebagai caption gambar (foto profil owner /
@@ -158,8 +158,8 @@ func menuThumbnail(conn *libs.IClient) []byte {
 			return b
 		}
 	}
-	if len(settings.Owner) > 0 {
-		ownerJID := types.NewJID(settings.Owner[0], types.DefaultUserServer)
+	if len(helpers.WilykunOwners()) > 0 {
+		ownerJID := types.NewJID(helpers.WilykunOwners()[0], types.DefaultUserServer)
 		info, err := conn.WA.GetProfilePictureInfo(context.Background(), ownerJID, &whatsmeow.GetProfilePictureParams{})
 		if err == nil && info != nil && info.URL != "" {
 			if b, err := conn.GetBytes(info.URL); err == nil && len(b) > 0 {

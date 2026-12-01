@@ -15,11 +15,22 @@ dirapikan untuk [Wilykun](https://github.com/Wilykun).
   reaksi/pesan sistem; dedup msgId; LID-only → read saja (coba resolve
   LID→PN dulu via store); receipt dikirim ke semua varian key
   (participant asli, LID, PN) seperti Node; log kartu tampilkan delay.
+  Delay & mode diatur via `.readsw` (lihat bawah) — tersimpan di
+  `data/readsw.json`, realtime tanpa restart.
 - **Kelola emoji**: `.emoji` (panduan + status), `.emojilist`,
   `.emojiadd 😊` / `.emojiadd 😊,😄` / `.emojiadd 😊😄😁` (gabung),
   `.emojidel 😊` / `.emojidel 1,2` (by nomor gabung),
   `.emojidefault` / `.emojicustom` / `.emojiclear` — persis
   `emoji-cmd.js` Node (owner-only; balasan teks, tanpa Button).
+- **Kelola readsw**: `.readsw` (status + panduan), `.readsw true`
+  (Read + Reaksi), `.readsw false` (Read Only), `.readsw off`
+  (Nonaktifkan), `.readsw delay 5` (tetap 5 detik),
+  `.readsw delay 1 20` (acak 1–20 detik, default) — persis
+  `readsw.js` Node (owner-only; balasan teks, tanpa Button).
+- **Kelola mode**: `.mode` (status + panduan), `.mode self` (hanya
+  nomor bot + owner yang direspon), `.mode public` (semua orang bisa
+  pakai command non-owner) — tersimpan di `data/wilykun.json`, realtime
+  tanpa restart, tahan restart (owner-only).
 - **Commands**: `menu`, `ping` (prefix `? ! . #`), owner: `mode`, `c` (eval JS),
   `$` (exec shell — owner saja).
 - **Menu berthumbnail**: `.menu` dikirim sebagai caption gambar — foto
@@ -38,20 +49,17 @@ dirapikan untuk [Wilykun](https://github.com/Wilykun).
 
 ## Pengaturan
 
-Semua pengaturan di `src/settings/settings.go` — tidak ada `.env`:
+Semua pengaturan di `src/settings/settings.go` — tidak ada `.env` — kecuali
+yang disimpan di JSON `data/` (realtime, tahan restart):
 
 | Setting | Arti |
 |---|---|
-| `Owner` | Nomor owner (boleh pakai command owner). |
+| `data/wilykun.json` | Mode bot (`self`/`public`) + daftar owner. Diatur via `.mode` (`.mode self`, `.mode public`) — dibaca ulang tiap pesan, realtime tanpa restart. Default: `public`, owner `6289688206739`. Mode `self` = bot hanya merespon nomor bot sendiri + owner terdaftar. |
 | `PairingNumber` | Nomor yang ditautkan sebagai akun bot. Kosongkan (`""`) untuk login pakai QR. |
 | `LoginMethod` | `"pairing"` = kode pairing ke PairingNumber, `"qr"` = QR di terminal. Nilai lain / PairingNumber kosong → otomatis QR. |
-| `ReactStatus` | `true` = auto-reaction status, `false` = hanya auto-read. |
+| `data/readsw.json` | Setting ReadSW + ReactionSW (port `autoReadStory` config.json ReadSwEsm_V1: `enabled`, `autoReaction`, `randomDelay`, `delayMinMs`, `delayMaxMs`, `fixedDelayMs`). Diatur via `.readsw` (`.readsw true/false/off`, `.readsw delay <1-20>`, `.readsw delay <min> <max>`) — dibaca ulang tiap status, realtime tanpa restart. Default: aktif, Read+Reaksi, delay acak 1–20 detik. |
 | `data/emoji.json` | Pool emoji reaksi status (port `emoji.json` ReadSwEsm_V1: mode `default` = pool 1900 emoji, `custom` = emoji kustom). Dikelola via `.emoji` / `.emojiadd` / `.emojidel` / `.emojilist` / `.emojidefault` / `.emojicustom` / `.emojiclear` — dibaca ulang tiap status, realtime tanpa restart. Kosong → fallback ❤️. |
-| `ReactRandomDelay` | `true` = delay acak sebelum read+react, `false` = delay tetap `ReactFixedDelayMs`. |
-| `ReactDelayMinMs` / `ReactDelayMaxMs` | Rentang delay acak (ms), default 1000–20000 (1–20 detik). |
-| `ReactFixedDelayMs` | Delay tetap bila `ReactRandomDelay` mati, default 3000 ms. |
 | `MenuImageURL` | URL gambar thumbnail `.menu`. Kosong → foto profil owner; gagal → menu teks biasa. |
-| `Public` | `true` = semua orang bisa pakai command, `false` = owner saja. |
 | `Prefix` | Regex prefix command, default `[?!.#]`. |
 
 ## Jalankan

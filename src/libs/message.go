@@ -1,17 +1,15 @@
 package libs
 
 import (
-        "context"
-        "hisoka/src/helpers"
-        "hisoka/src/settings"
-        "regexp"
-        "strings"
+	"context"
+	"hisoka/src/helpers"
+	"strings"
 
-        "go.mau.fi/whatsmeow"
-        "go.mau.fi/whatsmeow/proto/waE2E"
-        waTypes "go.mau.fi/whatsmeow/types"
-        "go.mau.fi/whatsmeow/types/events"
-        "google.golang.org/protobuf/proto"
+	"go.mau.fi/whatsmeow"
+	"go.mau.fi/whatsmeow/proto/waE2E"
+	waTypes "go.mau.fi/whatsmeow/types"
+	"go.mau.fi/whatsmeow/types/events"
+	"google.golang.org/protobuf/proto"
 )
 
 func SerializeMessage(mess *events.Message, conn *IClient) *IMessage {
@@ -32,12 +30,21 @@ func SerializeMessage(mess *events.Message, conn *IClient) *IMessage {
         mess.Message = helpers.ParseMessage(mess)
         body := helpers.GetTextMessage(mess)
         command := strings.ToLower(strings.Split(body, " ")[0])
-        owner = settings.Owner
-
+        // Owner dari data/wilykun.json (realtime — .mode / edit file
+        // langsung berlaku tanpa restart), cocok PERSIS (bukan substring
+        // seperti kode lama). Nomor bot sendiri juga owner — supaya di
+        // mode self, perintah yang dikirim dari akun bot (device lain)
+        // tetap direspon.
+        owner = helpers.WilykunOwners()
+        senderUser := sender.ToNonAD().User
         for _, v := range owner {
-                if strings.Contains(regexp.MustCompile(`\D+`).ReplaceAllString(v, ""), sender.ToNonAD().User) {
+                if helpers.NormalizeWilykunNumber(v) == senderUser {
                         isOwner = true
                 }
+        }
+        if conn.WA.Store != nil && conn.WA.Store.ID != nil &&
+                senderUser == conn.WA.Store.ID.ToNonAD().User {
+                isOwner = true
         }
 
         if strings.HasPrefix(body, "@"+conn.WA.Store.ID.ToNonAD().User) {

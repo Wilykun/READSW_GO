@@ -162,7 +162,12 @@ func ExecuteCommand(c *libs.IClient, m *libs.IMessage) {
                 re := regexp.MustCompile(`^` + cmd.Name + `$`)
                 if valid := len(re.FindAllString(strings.ReplaceAll(m.Command, prefix, ""), -1)) > 0; valid {
                         if cmd.Execute != nil {
-                                if !settings.Public && !m.IsOwner {
+                                // Mode self: hanya nomor bot sendiri + owner
+                                // (wilykun.json) yang boleh pakai command
+                                // apa pun. Mode public: semua orang boleh
+                                // pakai command non-owner (command owner
+                                // tetap owner-only, dicek di bawah).
+                                if helpers.WilykunMode() == "self" && !m.IsOwner {
                                         return
                                 }
 

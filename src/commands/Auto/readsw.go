@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"hisoka/src/helpers"
 	"hisoka/src/libs"
-	"hisoka/src/settings"
 	"math/rand"
 	"sync"
 	"time"
@@ -28,6 +27,8 @@ var seenStatusIDs sync.Map
 //  3. SATU delay acak 1–20 detik (randomDelay ? rand(delayMinMs..delayMaxMs)
 //     : fixedDelayMs) — persis config.json autoReadStory Node. Delay ini
 //     dihitung SEKALI di awal dan dipakai barengan untuk read + react.
+//     Setting delay diatur via .readsw delay, tersimpan di data/readsw.json
+//     (JSON, realtime — dibaca ulang tiap status, tanpa restart).
 //  4. Sesudah delay, dalam SATU alur (tanpa goroutine terpisah lagi):
 //     read dulu (receipt, ditunggu selesai) → react LANGSUNG sesudahnya
 //     tanpa jeda tambahan → satu kartu log gabungan.
@@ -57,6 +58,13 @@ func init() {
 				return
 			}
 
+			// Config live dari JSON (realtime — .readsw delay langsung
+			// berlaku tanpa restart). Nonaktif → tidak baca/react.
+			cfg := helpers.LoadReadswConfig()
+			if !cfg.Enabled {
+				return
+			}
+
 			// Resolusi sender — PN diutamakan (m.Sender sudah resolve
 			// via SenderAlt), fallback ke sender asli.
 			senderJID := m.Sender
@@ -81,13 +89,13 @@ func init() {
 
 			// SATU delay — dihitung sekali di awal, dipakai barengan
 			// untuk read + react (Node: delayMs dihitung sekali).
-			delayMs := settings.ReactFixedDelayMs
-			if settings.ReactRandomDelay {
-				span := settings.ReactDelayMaxMs - settings.ReactDelayMinMs
+			delayMs := cfg.FixedDelayMs
+			if cfg.RandomDelay {
+				span := cfg.DelayMaxMs - cfg.DelayMinMs
 				if span < 0 {
 					span = 0
 				}
-				delayMs = settings.ReactDelayMinMs + rand.Intn(span+1)
+				delayMs = cfg.DelayMinMs + rand.Intn(span+1)
 			}
 			delay := time.Duration(delayMs) * time.Millisecond
 
@@ -98,8 +106,10 @@ func init() {
 				time.Sleep(delay)
 
 				// Cek ulang setting live sesudah delay (Node: re-check
-				// config sebelum read/react).
-				shouldReact := settings.ReactStatus && !senderIsLID
+				// config sebelum read/react — .readsw yang diubah saat
+				// delay berjalan ikut berlaku).
+				liveCfg := helpers.LoadReadswConfig()
+				shouldReact := liveCfg.Enabled && liveCfg.AutoReaction && !senderIsLID
 
 				// [1] READ dulu — receipt ke semua varian key (Node:
 				// receiptKeys), ditunggu selesai, satu alur.
