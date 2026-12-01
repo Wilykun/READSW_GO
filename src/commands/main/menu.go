@@ -99,6 +99,14 @@ func menu(conn *libs.IClient, m *libs.IMessage) bool {
 	// Thumbnail: kirim menu sebagai caption gambar (foto profil owner /
 	// URL custom dari settings.MenuImageURL). Gagal ambil gambar →
 	// fallback ke balasan teks biasa, menu tetap sampai.
+	replyWithThumbnail(conn, m, str)
+	return true
+}
+
+// replyWithThumbnail kirim teks sebagai caption gambar thumbnail
+// (foto profil owner / MenuImageURL). Gagal ambil gambar atau gagal
+// upload → fallback ke balasan teks biasa. Dipakai .menu dan .ping.
+func replyWithThumbnail(conn *libs.IClient, m *libs.IMessage, text string) bool {
 	if img := menuThumbnail(conn); img != nil {
 		exp := m.Expiration
 		ctxInfo := &waE2E.ContextInfo{
@@ -107,12 +115,11 @@ func menu(conn *libs.IClient, m *libs.IMessage) bool {
 			QuotedMessage: m.Message,
 			Expiration:    &exp,
 		}
-		if _, err := conn.SendImage(m.Info.Chat, img, str, ctxInfo); err == nil {
+		if _, err := conn.SendImage(m.Info.Chat, img, text, ctxInfo); err == nil {
 			return true
 		}
 	}
-
-	m.Reply(str)
+	m.Reply(text)
 	return true
 }
 

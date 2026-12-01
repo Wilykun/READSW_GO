@@ -31,10 +31,10 @@ var (
 	// with a random emoji. false → only auto-read, no reaction.
 	ReactStatus = true
 
-	// StatusEmojis: pool emoji reaksi status — cerminan customEmojis
-	// (mode custom) di ReadSwEsm_V1 (src/helper/emoji.json).
-	// Kosong → fallback ❤️.
-	StatusEmojis = []string{"🦈", "🐡", "🐠", "🐟", "🐬", "🐋", "🐳", "🐙"}
+	// Emoji reaksi status TIDAK di sini lagi — sumber kebenarannya
+	// data/emoji.json (port src/helper/emoji.js Node, mode
+	// default/custom, dikelola via command .emoji/.emojiadd/del).
+	// Dibaca ulang tiap status → perubahan langsung realtime.
 
 	// ReactRandomDelay / ReactDelayMinMs / ReactDelayMaxMs / ReactFixedDelayMs:
 	// cerminan config.json autoReadStory di ReadSwEsm_V1 — SATU delay acak
