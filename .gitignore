@@ -1,0 +1,7 @@
+*.exe
+*.db
+logs.txt
+.sesi
+# build & log lokal — jangan ikut ke-push (binary 30MB, dibuat ulang tiap build)
+/hisoka
+run.log
